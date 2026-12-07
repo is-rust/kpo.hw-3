@@ -1,0 +1,50 @@
+x-healthcheck: &healthcheck
+  test: ["CMD", ".venv/bin/python", "-B", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=2).close()"]
+  interval: 3s
+  timeout: 3s
+  retries: 10
+
+services:
+  gateway:
+    build:
+      context: .
+      dockerfile: gateway/Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      STORE_URL: http://store:8000
+      ANALYZE_URL: http://analyze:8000
+    depends_on:
+      store:
+        condition: service_healthy
+      analyze:
+        condition: service_healthy
+    volumes:
+      - submissions:/app/data
+    healthcheck: *healthcheck
+
+  store:
+    build:
+      context: .
+      dockerfile: store/Dockerfile
+    volumes:
+      - artifacts:/app/data
+    healthcheck: *healthcheck
+
+  analyze:
+    build:
+      context: .
+      dockerfile: analyze/Dockerfile
+    environment:
+      STORE_URL: http://store:8000
+    depends_on:
+      store:
+        condition: service_healthy
+    volumes:
+      - reports:/app/data
+    healthcheck: *healthcheck
+
+volumes:
+  submissions:
+  artifacts:
+  reports:
